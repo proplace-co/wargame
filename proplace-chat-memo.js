@@ -77,7 +77,7 @@
   }
   function ring(pct) {
     var c = 2 * Math.PI * 30;
-    return '<svg class="ppj-ring" viewBox="0 0 72 72" role="img" aria-label="' + pct + ' % du chemin vers le closing"><defs><linearGradient id="ppj-ring-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4ADE80"/><stop offset="1" stop-color="#12A150"/></linearGradient></defs>' +
+    return '<svg class="ppj-ring" viewBox="0 0 72 72" role="img" aria-label="' + pct + ' % du chemin vers le closing"><defs><linearGradient id="ppj-ring-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4ADE80"/><stop offset="1" stop-color="#177A55"/></linearGradient></defs>' +
       '<circle class="ppj-ring-track" cx="36" cy="36" r="30"/><circle class="ppj-ring-fill" cx="36" cy="36" r="30" stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + (c * (1 - pct / 100)).toFixed(1) + '" transform="rotate(-90 36 36)"/>' +
       '<text x="36" y="41" text-anchor="middle">' + pct + '%</text></svg>';
   }
@@ -383,10 +383,10 @@
     var company = context.name || context.company_name || '';
     box.textContent = ''; box.setAttribute('data-recovery-ready', '1');
     box.setAttribute('contenteditable', 'false'); box.classList.add('ppme-ui');
-    box.style.cssText = 'margin:0 0 22px;padding:22px;border:1px solid #e8d6ae;border-left:4px solid #c88824;border-radius:14px;background:#fffbf3;color:#17263d;font:14px/1.5 system-ui,sans-serif';
+    box.style.cssText = 'margin:0 0 22px;padding:22px;border:1px solid #e8d6ae;border-left:4px solid #c88824;border-radius:14px;background:#fffbf3;color:#173d2b;font:14px/1.5 system-ui,sans-serif';
     var tag = el('div', {}, en ? 'PUBLISHED PREVIEW · QUALITY IMPROVEMENTS NEEDED' : 'PUBLIÉ EN APERÇU · QUALITÉ À COMPLÉTER');
     tag.style.cssText = 'font-size:11px;font-weight:750;letter-spacing:.08em;color:#93651b'; box.appendChild(tag);
-    var heading = el('h2', {}, summary); heading.style.cssText = 'margin:7px 0;font-size:20px;line-height:1.3;color:#17263d'; box.appendChild(heading);
+    var heading = el('h2', {}, summary); heading.style.cssText = 'margin:7px 0;font-size:20px;line-height:1.3;color:#173d2b'; box.appendChild(heading);
     var explanation = el('p', {}, explanations[action]); explanation.style.margin = '0'; box.appendChild(explanation);
     if (fund && company) {
       var base = 'https://proplace.co/cibles/go/?' + new URLSearchParams({ fund: String(fund), company_name: String(company), memo_recovery: action });
@@ -394,7 +394,7 @@
       var cta = el('a', { href: base, target: '_blank', rel: 'noopener noreferrer', class: 'pp-preview-cta' }, label[action] + ' →');
       cta.style.cssText = 'display:inline-block;padding:11px 16px;background:#0f5132;color:white;border-radius:8px;font-weight:700;text-decoration:none';
       var help = el('span', {}, en ? 'Choose and confirm the next step in your workspace. No analysis starts when you open it.' : 'Choisissez et confirmez la suite dans votre espace. L’ouverture ne lance aucune analyse.');
-      help.style.cssText = 'font-size:12px;color:#637083;max-width:48ch';
+      help.style.cssText = 'font-size:12px;color:#638374;max-width:48ch';
       cta.addEventListener('click', function (event) {
         cta.href = base;
         var signed = memberSession || readMemberSession();
@@ -406,8 +406,8 @@
     }
     var detail = el('details'); detail.style.cssText = 'margin-top:17px;border-top:1px solid #ebdfc7;padding-top:11px';
     var toggle = el('summary', {}, en ? 'See quality control details' : 'Voir le détail du contrôle qualité');
-    toggle.style.cssText = 'cursor:pointer;color:#586275;font-size:12px;font-weight:650'; detail.appendChild(toggle);
-    var text = el('p', {}, reason); text.style.cssText = 'margin:9px 0 0;font-size:12px;color:#586275;overflow-wrap:anywhere';
+    toggle.style.cssText = 'cursor:pointer;color:#587567;font-size:12px;font-weight:650'; detail.appendChild(toggle);
+    var text = el('p', {}, reason); text.style.cssText = 'margin:9px 0 0;font-size:12px;color:#587567;overflow-wrap:anywhere';
     detail.appendChild(text); box.appendChild(detail);
   }
   function build() {
@@ -998,18 +998,18 @@
     if (!threadBox) return;
     if (!document.getElementById('ppf-style')) {
       var css = el('style', { id: 'ppf-style' });
-      css.textContent = '.ppf{display:grid;gap:12px;padding:4px 2px 18px}.ppf h3{margin:0;font-size:17px}.ppf-sub{margin:0;color:#64748b;font-size:13px}'
-        + '.ppf-msg{margin:0;font-size:13px;color:#0f5132}.ppf-err{color:#b42318}.ppf-line{list-style:none;margin:0;padding:0 0 0 14px;border-left:2px solid #e2e8f0;display:grid;gap:10px}'
-        + '.ppf-item{position:relative}.ppf-dot{position:absolute;left:-21px;top:14px;width:10px;height:10px;border-radius:50%;background:#94a3b8;box-shadow:0 0 0 3px #fff}'
+      css.textContent = '.ppf{display:grid;gap:12px;padding:4px 2px 18px}.ppf h3{margin:0;font-size:17px}.ppf-sub{margin:0;color:#637569;font-size:13px}'
+        + '.ppf-msg{margin:0;font-size:13px;color:#0f5132}.ppf-err{color:#b42318}.ppf-line{list-style:none;margin:0;padding:0 0 0 14px;border-left:2px solid #dce5df;display:grid;gap:10px}'
+        + '.ppf-item{position:relative}.ppf-dot{position:absolute;left:-21px;top:14px;width:10px;height:10px;border-radius:50%;background:#8a9c91;box-shadow:0 0 0 3px #fff}'
         + '.ppf-ceo .ppf-dot{background:#7c3aed}.ppf-cd .ppf-dot{background:#d97706}.ppf-gp .ppf-dot{background:#15803d}.ppf-lp .ppf-dot{background:#2563eb}'
         + '.ppf-pager .ppf-dot{background:#c99a2e}.ppf-pager .ppf-card{border-style:dashed;border-color:#e8c468}'
         + '.ppf-via{display:inline-block;margin-left:6px;padding:1px 8px;border:1px dashed #c99a2e;border-radius:999px;background:#fff;color:#6a4916;font-size:11px;font-weight:700}'
-        + '.ppf-card{border:1px solid #e2e8f0;border-radius:12px;padding:10px 12px;background:#fff;font-size:13.5px;line-height:1.5}.ppf-snap{background:#f8fafc}'
-        + '.ppf-meta{font-size:11.5px;color:#94a3b8}.ppf-title{font-weight:700;margin:2px 0}.ppf-text{margin:4px 0 0;white-space:pre-wrap}'
+        + '.ppf-card{border:1px solid #dce5df;border-radius:12px;padding:10px 12px;background:#fff;font-size:13.5px;line-height:1.5}.ppf-snap{background:#f6f9f7}'
+        + '.ppf-meta{font-size:11.5px;color:#8a9c91}.ppf-title{font-weight:700;margin:2px 0}.ppf-text{margin:4px 0 0;white-space:pre-wrap}'
         + '.ppf-chip{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:#ede9fe;color:#5b21b6;font-size:11px;font-weight:700}'
-        + '.ppf-acts{display:flex;gap:8px;margin-top:6px}.ppf-lk{border:0;background:none;padding:0;color:#475569;font-size:12px;text-decoration:underline;cursor:pointer}.ppf-del{color:#b42318}'
-        + '.ppf-form{display:grid;gap:8px;border:1px solid #fde68a;background:#fffbeb;border-radius:12px;padding:12px}.ppf-form textarea,.ppf-edit{width:100%;box-sizing:border-box;border:1px solid #e2e8f0;border-radius:10px;padding:8px;font:inherit}'
-        + '.ppf-roles{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:13px}.ppf-roles input[name=who]{border:1px solid #e2e8f0;border-radius:8px;padding:4px 8px}.ppf-dec{font-size:13px;display:flex;gap:8px;align-items:center}';
+        + '.ppf-acts{display:flex;gap:8px;margin-top:6px}.ppf-lk{border:0;background:none;padding:0;color:#4F6357;font-size:12px;text-decoration:underline;cursor:pointer}.ppf-del{color:#b42318}'
+        + '.ppf-form{display:grid;gap:8px;border:1px solid #fde68a;background:#fffbeb;border-radius:12px;padding:12px}.ppf-form textarea,.ppf-edit{width:100%;box-sizing:border-box;border:1px solid #dce5df;border-radius:10px;padding:8px;font:inherit}'
+        + '.ppf-roles{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:13px}.ppf-roles input[name=who]{border:1px solid #dce5df;border-radius:8px;padding:4px 8px}.ppf-dec{font-size:13px;display:flex;gap:8px;align-items:center}';
       document.head.appendChild(css);
     }
     threadBox.addEventListener('click', async function (event) {
