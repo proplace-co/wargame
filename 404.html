@@ -15,6 +15,11 @@
   les 5 s et recharge dès qu'elle répond : la page s'ouvre avec ?pdf=1 / ?deck=1 et le droit
   d'édition (#ppedit=…) intacts. Au bout de 10 minutes, elle le dit introuvable.
   Neutre exprès : des fonds en marque blanche lisent leurs mémos sur ce domaine.
+
+  20/12 (Alexandre) — un mémo PRIVÉ n'est plus un fichier public : cette page demande au service
+  memo-edits (GET /private/<slug>) la page du mémo avec la session du client (le cookie de connexion
+  de proplace.co, ou le droit #ppedit=… du mail). Sans session : l'e-mail, puis le code reçu par e-mail.
+  Pour toutes les autres adresses le service répond 404 et rien ne change.
 -->
 <style>
 :root{--ink:#0b3b2c;--muted:#56695d;--line:#dce5df;--bg:#f4f6f8;--card:#ffffff;--accent:#177a55;--ring:#c9ddd0}
@@ -32,7 +37,17 @@ p{margin:0 0 6px;color:var(--muted)}
 .time{font-variant-numeric:tabular-nums;font-size:13px;margin-top:12px}
 button{margin-top:18px;font:inherit;font-weight:700;color:#fff;background:var(--ink);border:0;border-radius:10px;padding:11px 20px;cursor:pointer}
 @media (prefers-color-scheme:dark){button{color:#0f141b}}
-button[hidden],.time[hidden]{display:none}
+button[hidden],.time[hidden],form[hidden]{display:none}
+.login .spin{display:none}
+form{margin:18px 0 0;text-align:left}
+label{display:block;margin:0 0 6px;font-size:13px;font-weight:600}
+input{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:11px 12px}
+input:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+form button{width:100%;margin-top:12px}
+button[disabled]{opacity:.6;cursor:default}
+.err{min-height:1.5em;margin:10px 0 0;font-size:13.5px;color:var(--ink)}
+.alt{display:block;width:100%;margin-top:4px;padding:8px;background:none;color:var(--muted);font-weight:500;font-size:13.5px;text-decoration:underline;text-underline-offset:3px}
+@media (prefers-color-scheme:dark){.alt{color:var(--muted)}}
 </style>
 </head>
 <body>
@@ -43,6 +58,13 @@ button[hidden],.time[hidden]{display:none}
     <p id="text">Il est en cours de mise en ligne : cette page s’ouvrira d’elle-même dans quelques instants.</p>
     <p class="time" id="time" hidden></p>
     <button type="button" id="retry" hidden>Réessayer</button>
+    <form id="login" hidden novalidate>
+      <label id="lab" for="field"></label>
+      <input id="field" name="email" type="email" autocomplete="email" autocapitalize="off" spellcheck="false">
+      <button type="submit" id="go"></button>
+      <p class="err" id="err" role="alert"></p>
+      <button type="button" class="alt" id="alt" hidden></button>
+    </form>
   </div>
 </main>
 <script>
@@ -52,12 +74,26 @@ button[hidden],.time[hidden]{display:none}
     soonTitle: 'Votre mémo arrive', soonText: 'Il est en cours de mise en ligne : cette page s’ouvrira d’elle-même dans quelques instants.',
     wait: function (s) { return 'En attente depuis ' + s + ' s'; },
     goneTitle: 'Page introuvable', goneText: 'Cette page n’est pas en ligne. Si vous venez de recevoir l’e-mail, réessayez dans quelques minutes.',
-    retry: 'Réessayer', doc: 'Mémo en cours de mise en ligne', docGone: 'Page introuvable'
+    retry: 'Réessayer', doc: 'Mémo en cours de mise en ligne', docGone: 'Page introuvable',
+    inTitle: 'Mémo réservé aux clients', inText: 'Connectez-vous avec votre e-mail professionnel pour le lire.',
+    inEmail: 'Votre e-mail', inGo: 'Recevoir mon code', inCode: 'Code à 6 chiffres', inOpen: 'Ouvrir le mémo',
+    inSent: function (m) { return 'Code envoyé à ' + m + '. Il est valable 10 minutes.'; },
+    inBack: 'Changer d’adresse', inWait: 'Un instant…', inBadMail: 'Entrez une adresse e-mail valide.',
+    inBadCode: 'Entrez les 6 chiffres reçus par e-mail.', inNet: 'La connexion n’a pas abouti. Réessayez dans un instant.',
+    inNo: function (m) { return (m ? 'L’adresse ' + m : 'Ce compte') + ' n’a pas accès à ce mémo. Essayez celle de votre espace Proplace.'; },
+    docIn: 'Mémo réservé aux clients'
   } : {
     soonTitle: 'Your memo is on its way', soonText: 'It is being published: this page will open by itself in a few moments.',
     wait: function (s) { return 'Waiting for ' + s + ' s'; },
     goneTitle: 'Page not found', goneText: 'This page is not online. If you have just received the email, try again in a few minutes.',
-    retry: 'Try again', doc: 'Memo being published', docGone: 'Page not found'
+    retry: 'Try again', doc: 'Memo being published', docGone: 'Page not found',
+    inTitle: 'Memo for clients only', inText: 'Sign in with your work email to read it.',
+    inEmail: 'Your email', inGo: 'Send me a code', inCode: '6-digit code', inOpen: 'Open the memo',
+    inSent: function (m) { return 'Code sent to ' + m + '. It is valid for 10 minutes.'; },
+    inBack: 'Use another address', inWait: 'One moment…', inBadMail: 'Enter a valid email address.',
+    inBadCode: 'Enter the 6 digits you received by email.', inNet: 'The connection did not go through. Try again in a moment.',
+    inNo: function (m) { return (m ? m : 'This account') + ' does not have access to this memo. Try the address of your Proplace account.'; },
+    docIn: 'Memo for clients only'
   };
   var $ = function (id) { return document.getElementById(id); };
   document.documentElement.lang = fr ? 'fr' : 'en';
@@ -92,13 +128,114 @@ button[hidden],.time[hidden]{display:none}
     var s = Math.round((Date.now() - t0) / 1000);
     if (s >= 15) { $('time').hidden = false; $('time').textContent = T.wait(s); }
   }, 1000);
+  var stopped = false;                    // un mémo privé : on n'attend plus de publication
+  function stop() { stopped = true; clearInterval(tick); $('time').hidden = true; }
   function poll() {
+    if (stopped) return;
     if (Date.now() - t0 > LIMIT) { clearInterval(tick); gone(); return; }
     fetch(path + '?_probe=' + Date.now(), { method: 'HEAD', cache: 'no-store', credentials: 'omit' })
-      .then(function (r) { if (r.ok) { clearInterval(tick); open(); } else setTimeout(poll, 5000); })
+      .then(function (r) { if (stopped) return; if (r.ok) { clearInterval(tick); open(); } else setTimeout(poll, 5000); })
       .catch(function () { setTimeout(poll, 5000); });
   }
   setTimeout(poll, again ? 2500 : 1500);
+
+  /* ── 20/12 — mémo privé ─────────────────────────────────────────────────── */
+  var slug = path.replace(/^\/|\/$/g, '').replace(/\.html$/i, '').toLowerCase();
+  var PRIVATE = 'https://alexandre-79537--memo-edits-fastapi-app.modal.run/private/' + slug;
+  var VERIFY = 'https://alexandre-79537--sourcing-agent-fastapi-app.modal.run/inbound/verify/';
+  var KEPT = 'pp-memo-session', mail = '', step = 'email', tries = 0;
+  function cookie() {
+    try {
+      var raw = document.cookie.split('; ').find(function (c) { return c.indexOf('proplace_auth=') === 0; });
+      return (raw && JSON.parse(atob(decodeURIComponent(raw.slice('proplace_auth='.length))))) || {};
+    } catch (_) { return {}; }
+  }
+  function kept() { try { return localStorage.getItem(KEPT) || ''; } catch (_) { return ''; } }
+  function owner(s) { var p = String(s || '').split('~'); return p.length === 6 ? p[1] : ''; }
+  function grant() { var m = /[#&]ppedit=([^&]+)/.exec(location.hash || ''); try { return m ? decodeURIComponent(m[1]) : ''; } catch (_) { return ''; } }
+  function post(what, body) {
+    return fetch(VERIFY + what, { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'omit', body: JSON.stringify(body) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j.status = r.status; return j; }); });
+  }
+  // la même connexion que proplace.co (proplace/src/lib/auth.ts) : le mémo, /cibles et le site la partagent
+  function remember(session, fund) {
+    try { localStorage.setItem(KEPT, session); } catch (_) { /* stockage fermé */ }
+    if (!fund) return Promise.resolve();
+    return post('confirm', { email: owner(session), session: session, fund_type: fund }).then(function (j) {
+      if (!j.session || !j.fund_type) return;
+      var site = /(^|\.)proplace\.co$/.test(location.hostname);
+      document.cookie = 'proplace_auth=' + encodeURIComponent(btoa(JSON.stringify({ email: j.email, fund_type: j.fund_type, ts: Date.now(), member_session: j.session })))
+        + (site ? '; domain=.proplace.co; path=/; max-age=31536000; secure; samesite=lax' : '; path=/; max-age=31536000; samesite=lax');
+    }).catch(function () { /* le mémo s'ouvre quand même */ });
+  }
+  function show(html) {
+    document.open();
+    document.write(html.replace(/<head([^>]*)>/i, function (m) { return m + '<script>window.__PP_MEMO_PRIVE__=true<\/script>'; }));
+    document.close();
+  }
+  function busy(on) { $('go').disabled = on; $('go').textContent = on ? T.inWait : (step === 'email' ? T.inGo : T.inOpen); }
+  function login(to, note) {
+    stop();
+    step = to;
+    $('card').className = 'card login';
+    $('title').textContent = T.inTitle;
+    $('text').textContent = to === 'code' ? T.inSent(mail) : T.inText;
+    document.title = T.docIn;
+    var f = $('field');
+    $('lab').textContent = to === 'code' ? T.inCode : T.inEmail;
+    f.value = to === 'code' ? '' : mail;
+    f.type = to === 'code' ? 'text' : 'email';
+    f.name = to;
+    f.setAttribute('autocomplete', to === 'code' ? 'one-time-code' : 'email');
+    f.setAttribute('inputmode', to === 'code' ? 'numeric' : 'email');
+    f.maxLength = to === 'code' ? 7 : 254;
+    $('err').textContent = note || '';
+    $('alt').hidden = to !== 'code';
+    $('alt').textContent = T.inBack;
+    $('login').hidden = false;
+    busy(false);
+    f.focus();
+  }
+  function ask(session, fresh) {
+    var headers = {}, g = grant();
+    if (session) headers['X-Member-Session'] = session;
+    if (g) headers['X-Memo-Edit'] = g;
+    return fetch(PRIVATE, { headers: headers, credentials: 'omit', cache: 'no-store' }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (r.status === 200 && j.html) {
+          stop();
+          // une session déjà portée par le cookie de ce fonds n'a pas à être refaite
+          return (fresh || !cookie().member_session ? remember(session, session ? j.fund : '') : Promise.resolve()).then(function () { show(j.html); });
+        }
+        if (j.private !== true) { if (fresh) login('email', T.inNet); return; }
+        if (r.status === 401) { login('email'); return; }
+        if (r.status === 403) { mail = ''; login('email', T.inNo(owner(session))); return; }
+        if (fresh || ++tries > 3) { login('email', T.inNet); return; }
+        setTimeout(function () { ask(session); }, 3000);
+      });
+    });
+  }
+  $('login').onsubmit = function (e) {
+    e.preventDefault();
+    var v = $('field').value.trim();
+    if (step === 'email') {
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) { $('err').textContent = T.inBadMail; return; }
+      mail = v.toLowerCase(); busy(true);
+      post('start', { email: mail, lang: fr ? 'fr' : 'en' })
+        .then(function (j) { if (j.ok) login('code'); else login('email', typeof j.detail === 'string' ? j.detail : T.inNet); })
+        .catch(function () { login('email', T.inNet); });
+      return;
+    }
+    v = v.replace(/\s/g, '');
+    if (!/^\d{6}$/.test(v)) { $('err').textContent = T.inBadCode; return; }
+    busy(true);
+    post('confirm', { email: mail, code: v })
+      .then(function (j) { if (j.session) return ask(j.session, true); login('code', typeof j.detail === 'string' ? j.detail : T.inNet); })
+      .catch(function () { login('code', T.inNet); });
+  };
+  $('alt').onclick = function () { login('email'); };
+  // le cookie du site d'abord, puis la session gardée ici ; hors mémo privé le service dit 404 et l'attente continue
+  ask(cookie().member_session || kept()).catch(function () { /* service muet : l'attente continue */ });
 })();
 </script>
 </body>

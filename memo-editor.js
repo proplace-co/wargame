@@ -135,6 +135,8 @@
     var SJ = window.StanJourney;
     try { return SJ && typeof SJ.session === 'function' ? String(SJ.session() || '') : ''; } catch (_) { return ''; }
   }
+  // 20/12 — un mémo privé (ouvert par la page 404 après connexion) : chaque appel porte la session
+  var PRIVE = !!window.__PP_MEMO_PRIVE__;
   function authHeaders(headers) {
     var s = session();
     if (s) headers['X-Member-Session'] = s;
@@ -6041,7 +6043,7 @@ versionsHint: 'Toutes les versions : panneau Stan, onglet Historique', leave: 'D
   }
   // une page téléchargée octet par octet : la barre avance pour de vrai (Content-Length), image puis fondu
   function synFetch(url, onBytes) {
-    return fetch(url, { credentials: 'omit' }).then(function (r) {
+    return fetch(url, { credentials: 'omit', headers: PRIVE ? authHeaders({}) : {} }).then(function (r) {
       if (!r.ok) throw new Error('HTTP ' + r.status);
       var total = +(r.headers.get('Content-Length') || 0);
       if (!r.body || !r.body.getReader) return r.blob().then(function (b) { onBytes(b.size, b.size || 1); return b; });
@@ -6127,7 +6129,7 @@ versionsHint: 'Toutes les versions : panneau Stan, onglet Historique', leave: 'D
     synShell();                                  // tout de suite : la barre de chargement, pas une page muette
     function fail() { if (asked && SYN_UI) synNotReady(SYN_UI); }
     try {
-      fetch(API + '/pager/latest', { credentials: 'omit' })
+      fetch(API + '/pager/latest', { credentials: 'omit', headers: PRIVE ? authHeaders({}) : {} })
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (j) {
           if (!j || !j.ready || !j.pdf || !(j.images || []).length) { fail(); return; }
