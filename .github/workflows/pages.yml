@@ -26,7 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment_retry.outputs.page_url || steps.deployment.outputs.page_url }}
     steps:
       - name: Checkout (shallow — no history)
         uses: actions/checkout@v4
@@ -49,9 +49,25 @@ jobs:
 
       - name: Deploy to GitHub Pages
         id: deployment
+        continue-on-error: true
         uses: actions/deploy-pages@v4
         with:
           # Le site a grossi au point que la propagation Pages dépasse les
           # 10 min d'attente par défaut de l'action ("Timeout reached,
           # aborting!" les 02/07 à 16:03 et 16:21, artifact uploadé OK).
+          timeout: "1800000"
+
+      # 22/12/2026 — GitHub répond parfois « No artifacts named "github-pages"
+      # were found » juste après un envoi réussi (17/12, puis deux fois le 22/12) :
+      # la page restait en 404 jusqu'à la publication suivante. On attend une minute
+      # et on redéploie le même artifact ; le run n'échoue que si les deux échouent.
+      - name: Wait before the second attempt
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 60
+
+      - name: Deploy to GitHub Pages (second attempt)
+        id: deployment_retry
+        if: steps.deployment.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+        with:
           timeout: "1800000"
