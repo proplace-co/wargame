@@ -5922,12 +5922,12 @@ versionsHint: 'Toutes les versions : panneau Stan, onglet Historique', leave: 'D
   var SYN_T = en
     ? { close: 'Close / See the full memo', closeShort: 'Full memo', dl: 'Download PDF', reopen: 'Memo summary',
         preparing: 'Opening the memo summary', failed: 'The memo summary could not be displayed: ', open: 'open the PDF',
-        label: 'Memo summary', notReady: 'The summary of this memo is being prepared: it will be ready in a few minutes.',
-        seeMemo: 'See the full memo' }
+        label: 'Memo summary', notReady: 'The summary of this memo is being prepared: it will open here by itself in about a minute.',
+        seeMemo: 'See the full memo', preview: 'preview, not validated yet' }
     : { close: 'Fermer / Voir le mémo complet', closeShort: 'Mémo complet', dl: 'Télécharger PDF', reopen: 'Résumé du mémo',
         preparing: 'Ouverture du résumé du mémo', failed: 'Le résumé du mémo ne s’affiche pas : ', open: 'ouvrir le PDF',
-        label: 'Résumé du mémo', notReady: 'Le résumé de ce mémo est en préparation : il sera prêt dans quelques minutes.',
-        seeMemo: 'Voir le mémo complet' };
+        label: 'Résumé du mémo', notReady: 'Le résumé de ce mémo est en préparation : il s’ouvrira ici tout seul dans une minute environ.',
+        seeMemo: 'Voir le mémo complet', preview: 'aperçu, pas encore validé' };
   function synDropParam() {
     try {
       var u = new URL(location.href);
@@ -6031,7 +6031,7 @@ versionsHint: 'Toutes les versions : panneau Stan, onglet Historique', leave: 'D
     document.documentElement.style.overflow = 'hidden';
     document.body.appendChild(o);
     try { x.focus({ preventScroll: true }); } catch (_) { /* vieux navigateur */ }
-    SYN_UI = { o: o, nameText: nameText, dl: dl, prog: prog, fill: fill, pages: pages, sheets: [first], pct: pct };
+    SYN_UI = { o: o, nameText: nameText, tag: tag, dl: dl, prog: prog, fill: fill, pages: pages, sheets: [first], pct: pct };
     return SYN_UI;
   }
   function synProgress(ui, ratio) {
@@ -6062,6 +6062,7 @@ versionsHint: 'Toutes les versions : panneau Stan, onglet Historique', leave: 'D
     if (!SYN || ui.loading) return;
     ui.loading = true;
     ui.nameText.textContent = String(SYN.company || ctx.name || '');
+    if (SYN.preview) ui.tag.textContent = SYN_T.label + ' · ' + SYN_T.preview;
     ui.dl.setAttribute('href', SYN_BASE + SYN.pdf + '&dl=1');
     ui.dl.removeAttribute('aria-disabled');
     var w = synWidth(), images = SYN.images || [], got = [], total = [];
@@ -6127,18 +6128,29 @@ versionsHint: 'Toutes les versions : panneau Stan, onglet Historique', leave: 'D
     // son « 📑 2-pager » pour tous les autres lecteurs
     if (!asked) return;
     synShell();                                  // tout de suite : la barre de chargement, pas une page muette
-    function fail() { if (asked && SYN_UI) synNotReady(SYN_UI); }
-    try {
+    // 22/12 (Antoine) — tous les liens de mémo des mails ouvrent le 2-pager : en route, la page l'attend et
+    // l'affiche dès qu'il est prêt ; sans 2-pager (ou en panne), elle montre le mémo tout de suite
+    var tries = 0;
+    function ask() {
       fetch(API + '/pager/latest', { credentials: 'omit', headers: PRIVE ? authHeaders({}) : {} })
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (j) {
-          if (!j || !j.ready || !j.pdf || !(j.images || []).length) { fail(); return; }
-          SYN = j;
-          synReopenButton();
-          if (SYN_UI) synLoad(SYN_UI);
+          if (j && j.ready && j.pdf && (j.images || []).length) {
+            SYN = j;
+            synReopenButton();
+            if (!SYN_UI) return;                 // fermé entre-temps : le mémo est lu, le bouton suffit
+            if (tries) { synClose(); synShell(); }
+            synLoad(SYN_UI);
+            return;
+          }
+          if (!j || (j.state !== 'running' && j.state !== 'retry')) { if (SYN_UI) synClose(); return; }
+          if (!tries && SYN_UI) synNotReady(SYN_UI);
+          tries += 1;
+          if (tries < 60) setTimeout(ask, 6000);
         })
-        .catch(fail);
-    } catch (_) { fail(); }
+        .catch(function () { if (SYN_UI) synClose(); });
+    }
+    try { ask(); } catch (_) { if (SYN_UI) synClose(); }
   }
   mountSynthese();
   // 15/10 — dans l'onglet Mémo du cockpit, « Reprendre le mémo → » du bandeau d'aperçu se
