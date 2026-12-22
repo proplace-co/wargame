@@ -6075,12 +6075,15 @@ versionsHint: 'Toutes les versions : panneau Stan, onglet Historique', leave: 'D
       for (var k = 0; k < images.length; k++) { g += got[k]; t += total[k]; }
       synProgress(ui, t ? g / t : 0);
     }
+    // 22/12 — une page après l'autre : demandées ensemble, la 2e réveillait une autre machine (5 à 8 s de plus) ;
+    // à la suite, elle trouve le 2-pager déjà prêt. Une page lente ne bloque pas la suivante plus de 8 s.
+    var before = Promise.resolve();
     images.forEach(function (src, i) {
-      var url = SYN_BASE + src + '&w=' + w, sheet = ui.sheets[i];
+      var url = SYN_BASE + src + '&w=' + w, sheet = ui.sheets[i], turn = before;
       var img = el('img', { alt: SYN_T.label + ' · ' + (i + 1) });
       sheet.insertBefore(img, sheet.firstChild);
       img.addEventListener('load', function () { sheet.classList.add('on'); if (i === 0 && ui.pct.parentNode) ui.pct.parentNode.removeChild(ui.pct); });
-      synFetch(url, function (g, t) { got[i] = g; if (t) total[i] = t; update(); })
+      var loaded = turn.then(function () { return synFetch(url, function (g, t) { got[i] = g; if (t) total[i] = t; update(); }); })
         .then(function (blob) {
           got[i] = total[i]; update();
           // une page de navigateur qui refuse les blob: (politique de sécurité) : l'adresse directe, en cache
@@ -6099,6 +6102,7 @@ versionsHint: 'Toutes les versions : panneau Stan, onglet Historique', leave: 'D
           });
           got[i] = total[i]; update();
         });
+      before = turn.then(function () { return Promise.race([loaded, new Promise(function (ok) { setTimeout(ok, 8000); })]); });
     });
   }
   function synNotReady(ui) {
