@@ -113,7 +113,7 @@
     restored: function (n) { return 'Version restaurée : c’est maintenant la version ' + n + '.'; },
     conflict: function (by) { return 'Le mémo a été modifié par ' + by + ' entre-temps : rechargez la dernière version.'; }
   };
-  var state = { head: null, role: '', email: '', company: '', fund: '', preview: 0 };
+  var state = { head: null, role: '', email: '', company: '', fund: '', open: false, preview: 0 };
   window.PPMemoEditor = { version: 20, state: state, embed: EMBED, reader: READER, editorial: !!editorial };
 
   function el(tag, attrs, text) {
@@ -842,7 +842,7 @@
       if (b && b.accent) applyBrand(b);
     } catch (_) { /* pas de stockage : la marque arrive avec /head */ }
   }
-  window.addEventListener('proplace:memo:content-ready', function () { brandReader(); mountGesture(); });
+  window.addEventListener('proplace:memo:content-ready', function () { brandReader(); mountGesture(); aimDeepen(); });
   function syncLatest() {
     return api('/head').then(function (h) {
       if (!h.ok) return;
@@ -5223,15 +5223,29 @@ versionsHint: 'Toutes les versions : panneau Stan, onglet Historique', leave: 'D
       why: 'Chaque lundi, Stan relit vos décisions et corrige ses critères : c’est ainsi qu’il apprend à juger comme vous. Après un OUI, tenez l’étape du deal à jour (rendez-vous, LOI, closing).',
       open: 'Ouvrir dans mon cockpit →'
     };
-    var slug = String(state.fund || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48);
+    var href = cockpitHref();
     var box = el('aside', { class: 'ppme-ui ppme-gesture', contenteditable: 'false', 'aria-label': G.title });
     box.style.cssText = 'margin:16px 0;padding:16px 18px;border:1px solid #C9DDD0;border-left:3px solid #177A55;border-radius:10px;background:#F1F6F2;color:#0B3B2C;font:14px/1.55 system-ui,sans-serif';
     box.appendChild(el('strong', {}, G.title));
     box.appendChild(el('p', { style: 'margin:6px 0 0' }, m[1] === 'CALL' ? G.call : G.other));
     box.appendChild(el('p', { style: 'margin:6px 0 0;color:#4F6357' }, G.why));
-    if (slug) box.appendChild(el('a', { href: 'https://proplace.co/cibles/' + slug + '/', target: '_blank', rel: 'noopener',
+    if (href) box.appendChild(el('a', { href: href, target: '_blank', rel: 'noopener',
       style: 'display:inline-block;margin-top:8px;color:#12684A;font-weight:700;text-decoration:underline' }, G.open));
     card.insertAdjacentElement('afterend', box);
+  }
+  // 25/12 — le deal flow du fonds, sur la société du mémo. La page est la même pour tous ses lecteurs : c'est
+  // l'accès qui décide. L'équipe d'un fonds abonné (state.open, dit par /access) va à /open/, la vue complète,
+  // comme depuis ses mails ; sans cette réponse, l'aperçu, comme avant.
+  function cockpitHref() {
+    var slug = String(state.fund || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48);
+    var name = String(state.company || '').trim();
+    return slug ? 'https://proplace.co/cibles/' + slug + '/' + (state.open ? 'open/' : '') + (name ? '?sel=' + encodeURIComponent(name) : '') : '';
+  }
+  // « Approfondir ce dossier (mémo détaillé) » est écrit dans la page à sa génération, vers l'aperçu
+  // (modal_app._add_first_round_cta) : il suit le droit du lecteur ici, donc aussi dans les mémos déjà en ligne.
+  function aimDeepen() {
+    var href = state.role === 'owner' || state.role === 'member' ? cockpitHref() : '';
+    if (href) Array.prototype.forEach.call(document.querySelectorAll('a[data-pp-deepen]'), function (a) { a.setAttribute('href', href); });
   }
 
   function checkAccess() {
@@ -5242,11 +5256,13 @@ versionsHint: 'Toutes les versions : panneau Stan, onglet Historique', leave: 'D
       state.email = a.email;
       state.company = a.company || '';
       state.fund = a.fund || '';
+      state.open = a.cockpit_open === true;
       if (a.head) state.head = a.head;
       injectCss();
       if (READER && !GUEST) startReader();
       else { stopGuest(); startEditor(); whenStan(mountStan); }
       mountGesture();
+      aimDeepen();
       return true;
     }).catch(function () { return false; }).then(function (member) { syncAccount(); return member; });
   }
