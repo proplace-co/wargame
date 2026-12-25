@@ -895,12 +895,21 @@
   }
   // 11/10 — « prévois un endroit pour se déconnecter, en haut à gauche à côté de Ouvrir le deal flow,
   // et pour se connecter au même endroit » (Antoine)
-  function accountEmail() {
+  function accountCookie() {
     try {
       var cookie = document.cookie.split('; ').find(function (c) { return c.indexOf('proplace_auth=') === 0; });
-      var auth = cookie ? JSON.parse(atob(decodeURIComponent(cookie.slice('proplace_auth='.length)))) : null;
-      return auth && typeof auth.email === 'string' ? auth.email : '';
-    } catch (_) { return ''; }
+      return (cookie && JSON.parse(atob(decodeURIComponent(cookie.slice('proplace_auth='.length))))) || {};
+    } catch (_) { return {}; }
+  }
+  function accountEmail() {
+    var auth = accountCookie();
+    return typeof auth.email === 'string' ? auth.email : '';
+  }
+  // le fonds de ce compte, en slug : celui de la session signée, sinon celui du cookie (auth.ts, headerAuthState)
+  function accountFund() {
+    var auth = accountCookie(), signed = String(auth.member_session || '').split('~');
+    var fund = (signed.length === 6 && signed[0] === 'ppin1' && signed[2]) || auth.fund_type || '';
+    return String(fund).trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48);
   }
   function renderAccount() {
     var sb = document.querySelector('.sidebar');
@@ -6271,7 +6280,8 @@ versionsHint: 'Toutes les versions : panneau Stan, onglet Historique', leave: 'D
    * s'affiche partout, sans bibliothèque). Barre fixe : la société, « Télécharger PDF », « Fermer / Voir
    * le mémo complet ✕ ». ✕, Échap ou un clic hors des pages ferment ; l'adresse perd ?view=synthese sans
    * rechargement et le mémo complet est déjà là, dessous. Un bouton discret la rouvre ensuite. Rien si le
-   * 2-pager n'est pas prêt (le mémo reste tel quel) ; jamais dans le cockpit ni pour un édito. */
+   * 2-pager n'est pas prêt (le mémo reste tel quel) ; jamais dans le cockpit ni pour un édito.
+   * 25/12 (Antoine) — l'équipe d'un fonds passé à l'app y arrive directement, languette ouverte : synAppHref. */
   var SYN = null, SYN_UI = null;
   var SYN_BASE = API.slice(0, API.indexOf('/memos/'));
   var SYN_T = en
@@ -6287,9 +6297,24 @@ versionsHint: 'Toutes les versions : panneau Stan, onglet Historique', leave: 'D
     try {
       var u = new URL(location.href);
       if (!u.searchParams.has('view')) return;
-      u.searchParams.delete('view');
+      ['view', 'app', 'sel'].forEach(function (k) { u.searchParams.delete(k); });
       history.replaceState(null, '', u.pathname + u.search + u.hash);
     } catch (_) { /* adresse laissée telle quelle */ }
+  }
+  /* 25/12 — les mails d'un fonds abonné réglé sur l'app ajoutent &app=<fonds>&sel=<société> (stan_proxy,
+   * _synthese_href). Son équipe, connue de ce navigateur (cookie .proplace.co : un compte de CE fonds, ou l'équipe
+   * Proplace), y va : même page /open/ que les autres liens de ces mails. Sans compte, prospect, LP ou
+   * compte d'un autre fonds : cette page, comme avant. L'hôte et le chemin sont écrits ici ; du lien ne viennent que le
+   * fonds (lettres, chiffres, tirets) et le nom de la société, encodé. '' = rester ici. */
+  function synAppHref() {
+    try {
+      var q = new URLSearchParams(location.search), slug = q.get('app') || '';
+      var name = (q.get('sel') || '').replace(/\s+/g, ' ').trim().slice(0, 180);
+      if (!name || slug.length > 48 || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) return '';
+      var mail = accountEmail().trim().toLowerCase();
+      if (!mail || (!/@proplace\.(co|tech)$/.test(mail) && accountFund() !== slug)) return '';
+      return 'https://proplace.co/cibles/' + slug + '/open/?sel=' + encodeURIComponent(name) + '&vue=synthese';
+    } catch (_) { return ''; }
   }
   function synCss() {
     if (document.getElementById('ppsyn-css')) return;
@@ -6337,6 +6362,7 @@ versionsHint: 'Toutes les versions : panneau Stan, onglet Historique', leave: 'D
       document.documentElement.style.overflow = o.getAttribute('data-ov') || '';
       if (o.parentNode) o.parentNode.removeChild(o);
     }
+    if (SYN_UI && SYN_UI.near) SYN_UI.near.disconnect();
     SYN_UI = null;
     document.removeEventListener('keydown', synKey, true);
     synDropParam();
@@ -6420,27 +6446,33 @@ versionsHint: 'Toutes les versions : panneau Stan, onglet Historique', leave: 'D
     if (SYN.preview) ui.tag.textContent = SYN_T.label + ' · ' + SYN_T.preview;
     ui.dl.setAttribute('href', SYN_BASE + SYN.pdf + '&dl=1');
     ui.dl.removeAttribute('aria-disabled');
-    var w = synWidth(), images = SYN.images || [], got = [], total = [];
+    var w = synWidth(), images = SYN.images || [], waiting = [], busy = false;
     images.forEach(function (_, i) {
       if (!ui.sheets[i]) { var s = synSheet(); ui.pages.appendChild(s); ui.sheets.push(s); }
-      got[i] = 0; total[i] = 240000;           // ~240 Ko par page tant que le serveur n'a pas dit sa taille
     });
-    function update() {
-      var g = 0, t = 0;
-      for (var k = 0; k < images.length; k++) { g += got[k]; t += total[k]; }
-      synProgress(ui, t ? g / t : 0);
+    // 25/12 — un 2-pager fait maintenant jusqu'à une dizaine de pages (~240 Ko chacune) : la première tout de suite,
+    // les autres à l'approche de l'écran. 22/12 — une page après l'autre : demandées ensemble, la 2e réveillait une
+    // autre machine (5 à 8 s de plus) ; à la suite, elle trouve le 2-pager déjà prêt. Une page lente ne bloque pas la
+    // suivante plus de 8 s. Parmi celles qui attendent, la plus proche de l'écran passe d'abord.
+    function away(i) { var r = ui.sheets[i].getBoundingClientRect(); return Math.max(r.top - (window.innerHeight || 0), -r.bottom, 0); }
+    function next() {
+      if (busy || !waiting.length || SYN_UI !== ui) return;
+      waiting.sort(function (a, b) { return away(a) - away(b) || a - b; });
+      busy = true;
+      Promise.race([page(waiting.shift()), new Promise(function (ok) { setTimeout(ok, 8000); })])
+        .then(function () { busy = false; next(); });
     }
-    // 22/12 — une page après l'autre : demandées ensemble, la 2e réveillait une autre machine (5 à 8 s de plus) ;
-    // à la suite, elle trouve le 2-pager déjà prêt. Une page lente ne bloque pas la suivante plus de 8 s.
-    var before = Promise.resolve();
-    images.forEach(function (src, i) {
-      var url = SYN_BASE + src + '&w=' + w, sheet = ui.sheets[i], turn = before;
+    function ask(i) { waiting.push(i); next(); }
+    function page(i) {
+      var url = SYN_BASE + images[i] + '&w=' + w, sheet = ui.sheets[i];
       var img = el('img', { alt: SYN_T.label + ' · ' + (i + 1) });
+      // la barre suit la première page, celle qu'on attend ; ~240 Ko tant que le serveur n'a pas dit sa taille
+      function progress(ratio) { if (i === 0) synProgress(ui, ratio); }
       sheet.insertBefore(img, sheet.firstChild);
       img.addEventListener('load', function () { sheet.classList.add('on'); if (i === 0 && ui.pct.parentNode) ui.pct.parentNode.removeChild(ui.pct); });
-      var loaded = turn.then(function () { return synFetch(url, function (g, t) { got[i] = g; if (t) total[i] = t; update(); }); })
+      return synFetch(url, function (g, t) { progress(g / (t || 240000)); })
         .then(function (blob) {
-          got[i] = total[i]; update();
+          progress(1);
           // une page de navigateur qui refuse les blob: (politique de sécurité) : l'adresse directe, en cache
           img.addEventListener('error', function retry() { img.removeEventListener('error', retry); img.src = url; });
           img.src = URL.createObjectURL(blob);
@@ -6448,17 +6480,23 @@ versionsHint: 'Toutes les versions : panneau Stan, onglet Historique', leave: 'D
         .catch(function () {                   // sans progression, mais l'image quand même
           img.src = url;
           img.addEventListener('error', function () {
-            if (ui.pages.querySelector('.ppsyn-msg')) return;
             var m = el('div', { 'class': 'ppsyn-msg' });
             m.appendChild(document.createTextNode(SYN_T.failed));
             var a = el('a', { href: SYN_BASE + SYN.pdf, target: '_blank', rel: 'noopener' }); a.textContent = SYN_T.open;
             m.appendChild(a);
-            ui.pages.innerHTML = ''; ui.pages.appendChild(m); ui.prog.classList.add('done');
+            // la première page manque : le message à la place du document ; une autre : à sa place, les pages lues restent
+            if (i === 0) { ui.pages.innerHTML = ''; ui.pages.appendChild(m); if (ui.near) ui.near.disconnect(); waiting = []; ui.prog.classList.add('done'); }
+            else if (sheet.parentNode) sheet.parentNode.replaceChild(m, sheet);
           });
-          got[i] = total[i]; update();
+          progress(1);
         });
-      before = turn.then(function () { return Promise.race([loaded, new Promise(function (ok) { setTimeout(ok, 8000); })]); });
-    });
+    }
+    ask(0);
+    if (typeof IntersectionObserver !== 'function') { for (var k = 1; k < images.length; k++) ask(k); return; }
+    ui.near = new IntersectionObserver(function (seen) {
+      seen.forEach(function (e) { if (e.isIntersecting) { ui.near.unobserve(e.target); ask(ui.sheets.indexOf(e.target)); } });
+    }, { root: ui.o, rootMargin: '75% 0px' });
+    for (var n = 1; n < images.length; n++) ui.near.observe(ui.sheets[n]);
   }
   function synNotReady(ui) {
     ui.prog.classList.add('done');
@@ -6487,6 +6525,8 @@ versionsHint: 'Toutes les versions : panneau Stan, onglet Historique', leave: 'D
     // son « 📑 2-pager » pour tous les autres lecteurs
     if (!asked) return;
     synShell();                                  // tout de suite : la barre de chargement, pas une page muette
+    var inApp = synAppHref();
+    if (inApp) { location.replace(inApp); return; }   // sans entrée d'historique : Retour ramène au mail
     // 22/12 (Antoine) — tous les liens de mémo des mails ouvrent le 2-pager : en route, la page l'attend et
     // l'affiche dès qu'il est prêt ; sans 2-pager (ou en panne), elle montre le mémo tout de suite
     var tries = 0;
