@@ -5854,6 +5854,345 @@ versionsHint: 'Toutes les versions : panneau Stan, onglet Historique', leave: 'D
     ].join('\n');
     document.head.appendChild(css);
   }
+  /* ── 24/12 — le mémo dans la nouvelle app (?embed=cockpit&coque=app) ─────────────────────────
+   * L'app dessine la barre, le sommaire et les fenêtres AUTOUR de la page ; la page garde le document,
+   * l'édition et l'enregistrement (mêmes fonctions, mêmes règles) et les deux se parlent par messages.
+   * Ce bloc remplace seulement les endroits où la page montre son interface à elle. Sans &coque=app,
+   * il ne s'exécute pas : la page publique et le cockpit d'aujourd'hui ne changent pas. */
+  var COQUE = EMBED && !editorial && /[?&]coque=app(&|$)/.test(location.search) && !!cockpitOrigin();
+  function monterCoque() {
+    var origine = cockpitOrigin(), minuterie = 0, dernier = '', acces = 'attente', traduction = '', erreur = '';
+    var avisN = 0, avisRuns = {}, garde = null, lu = '', luY = -1, repere = '', repereT = 0;
+    var natif = { api: api, status: status, updateBar: updateBar, renderRail: renderRail, renderReaderRail: renderReaderRail,
+      startReader: startReader, enterEditing: enterEditing, setReading: setReading, loadVersion: loadVersion, langNote: langNote,
+      checkAccess: checkAccess, insertImage: insertImage, renderRailSoon: renderRailSoon, syncHumanButton: syncHumanButton };
+    function poster(type, corps) {
+      corps.type = 'proplace:memo:' + type;
+      corps.record = record;
+      try { window.parent.postMessage(corps, origine); } catch (_) { /* fenêtre parente fermée */ }
+    }
+    // l'état complet de la page, envoyé quand il change (regroupé : une frappe en déclenche plusieurs)
+    function etat() {
+      var h = state.head || {}, menu = [], groupe = null, info = tpl.info;
+      Array.prototype.forEach.call(document.querySelectorAll('.sidebar .sb-nav-heading, .sidebar a.nav-item[href^="#"]'), function (n) {
+        var titre = n.textContent.replace(/\s+/g, ' ').trim();
+        if (n.matches('.sb-nav-heading')) { groupe = { titre: titre, entrees: [] }; menu.push(groupe); return; }
+        var id = n.getAttribute('href').slice(1), cible = id && document.getElementById(id);
+        if (!cible || !area.contains(cible)) return;
+        if (!groupe) { groupe = { titre: '', entrees: [] }; menu.push(groupe); }
+        groupe.entrees.push({ id: id, titre: titre });
+      });
+      var fiche = contactCard(), nomFiche = document.getElementById('fiche-contact');
+      return { langue: VIEW_LANG, origine: MEMO_LANG, traduction: traduction, lecteur: READER, role: state.role, acces: acces,
+        modifiable: doc.on, edition: doc.on && !doc.reading, statut: doc.state, erreur: erreur,
+        version: { n: h.n || pageVersion() || 0, at: h.at || '', by: h.by || '', kind: h.kind || '' }, apercu: state.preview,
+        annuler: !!(doc.history.length || doc.typing), retablir: !!doc.future.length,
+        sections: sections().map(function (s) { return { id: s.id, titre: titleOf(s), pdf: inPdf(s.id) }; }),
+        contact: fiche ? { titre: nomFiche ? nomFiche.textContent.replace(/\s+/g, ' ').trim() : 'Contact', pdf: inPdf('fiche-contact') } : null,
+        menu: menu, verif: !!document.getElementById('pp-verification'), marque: !!h.white_label,
+        humain: { valide: !!(humanReview && humanReview.note), visible: humanReviewShown() },
+        modeles: info ? { permis: !!info.allowed, raison: info.reason || '', nombre: (info.templates || []).length } : null };
+    }
+    function dire() {
+      document.documentElement.classList.toggle('ppme-coque-ecrit', doc.on && !doc.reading);
+      if (minuterie) return;
+      minuterie = setTimeout(function () {
+        minuterie = 0;
+        var e = etat(), cle = JSON.stringify(e);
+        if (cle === dernier) return;
+        dernier = cle;
+        poster('etat', e);
+      }, 40);
+    }
+    // où en est la lecture : la dernière partie passée sous le haut de la fenêtre
+    function suivre() {
+      var y = Math.round(window.scrollY), ici = '';
+      var ids = etatIds();
+      for (var i = 0; i < ids.length; i++) {
+        var n = document.getElementById(ids[i]);
+        if (n && n.getBoundingClientRect().top <= 130) ici = ids[i];
+      }
+      if (ids.length && window.innerHeight + y >= document.documentElement.scrollHeight - 4 && y > 0) ici = ids[ids.length - 1];
+      if (repere && Date.now() < repereT) ici = repere; else repere = '';
+      if (ici === lu && Math.abs(y - luY) < 16) return;
+      lu = ici; luY = y;
+      poster('lecture', { section: ici, y: y });
+    }
+    function etatIds() {
+      var ids = [];
+      Array.prototype.forEach.call(document.querySelectorAll('.sidebar a.nav-item[href^="#"]'), function (n) { ids.push(n.getAttribute('href').slice(1)); });
+      sections().forEach(function (s) { if (ids.indexOf(s.id) < 0) ids.push(s.id); });
+      ids = ids.filter(function (id) { var n = document.getElementById(id); return n && area.contains(n); });
+      return ids.sort(function (a, b) { return document.getElementById(a).getBoundingClientRect().top - document.getElementById(b).getBoundingClientRect().top; });
+    }
+
+    /* la page prévient l'app là où elle aurait repeint sa barre, ouvert sa fenêtre ou affiché son avis */
+    status = function (kind, detail) { natif.status(kind, detail); erreur = kind === 'error' && detail ? String((detail && detail.message) || detail) : ''; dire(); };
+    updateBar = function () { natif.updateBar(); dire(); };
+    renderRail = function () { natif.renderRail(); dire(); };
+    renderReaderRail = function () { natif.renderReaderRail(); dire(); };
+    renderRailSoon = function () { natif.renderRailSoon(); dire(); };
+    syncHumanButton = function () { natif.syncHumanButton(); dire(); };
+    startReader = function () { natif.startReader(); dire(); };
+    enterEditing = function () { natif.enterEditing(); dire(); };
+    setReading = function (on, silent) { natif.setReading(on, silent); dire(); };
+    loadVersion = function (n, asHead) { return natif.loadVersion(n, asHead).then(function (c) { dire(); return c; }); };
+    langNote = function (kind) { traduction = kind; natif.langNote(kind); dire(); };
+    checkAccess = function () { return natif.checkAccess().then(function (membre) { acces = membre ? 'oui' : 'non'; dire(); return membre; }); };
+    insertImage = function (sec, at, url, nw, nh) { var fig = natif.insertImage(sec, at, url, nw, nh); poster('avis', { id: '', texte: '', actions: [] }); return fig; };
+    // un dernier enregistrement part même si l'app vient de refermer le dossier
+    api = function (path, method, body) {
+      if (path !== '/document' || method !== 'POST' || !body) return natif.api(path, method, body);
+      var texte = JSON.stringify(body);
+      if (texte.length > 30000) return natif.api(path, method, body);
+      return fetch(API + path, { method: 'POST', headers: authHeaders({ 'Content-Type': 'application/json' }), credentials: 'omit', keepalive: true, body: texte })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j.status = r.status; return j; }); },
+          function () { return natif.api(path, method, body); });
+    };
+    toast = function (text, actions) {
+      var id = 'a' + (++avisN);
+      avisRuns = {};
+      avisRuns[id] = (actions || []).map(function (a) { return a.run; });
+      poster('avis', { id: id, texte: String(text), actions: (actions || []).map(function (a) { return a.label; }) });
+    };
+    barHint = function (text) { poster('avis', { id: '', texte: String(text), actions: [] }); };
+    exportPdf = askPdf = function () { poster('demande', { quoi: 'pdf' }); };
+    openPager = function () { poster('demande', { quoi: 'pager' }); };
+    openDeck = function () { poster('demande', { quoi: 'deck' }); };
+    openVersions = function () { poster('demande', { quoi: 'versions' }); };
+    openHumanDialog = function () { poster('demande', { quoi: 'avis' }); };
+    openDiscuss = function () { poster('demande', { quoi: 'discuter' }); };
+    login = function () { poster('demande', { quoi: 'connexion' }); };
+    switchLang = function (lang) { poster('demande', { quoi: 'langue', langue: lang }); };
+
+    /* les gestes demandés par l'app */
+    function refus(texte) { return Promise.reject(new Error(texte)); }
+    function reprendre() {
+      if (!garde || !garde.startContainer.isConnected || !secOf(garde.startContainer)) return;
+      var s = window.getSelection();
+      s.removeAllRanges();
+      s.addRange(garde);
+      garde = null;
+    }
+    // la partie du curseur, sinon celle qu'on lit
+    function partie() {
+      var sec = secOf(caretEl());
+      if (sec && sec.id !== CONTACT) return sec;
+      var ids = etatIds().filter(function (id) { return !!byId(id); });
+      return byId(lu) || byId(ids[0]) || sections()[0] || null;
+    }
+    function bouton(cmd) {
+      if (!doc.on || doc.reading) return refus(D.reading);
+      if (!secOf(caretEl())) return refus(D.where);
+      doc.bar.querySelector('[data-cmd="' + cmd + '"]').click();
+      return true;
+    }
+    // passer de la lecture à l'écriture sans perdre la ligne qu'on lisait
+    var LIGNE = 'p,li,h1,h2,h3,h4,td,figure,summary';
+    function debut(n) { return n.textContent.replace(/\s+/g, ' ').trim().slice(0, 60); }
+    function pareilles(s, mots) { return [].filter.call(s.querySelectorAll(LIGNE), function (x) { return x.getClientRects().length && debut(x) === mots; }); }
+    // la mise en page de lecture refait et replie des lignes : on garde celles de l'écran, par leur partie et leurs premiers mots
+    function surPlace(f) {
+      var vues = [], sec = null, vu = null;
+      for (var y = 24; document.elementFromPoint && y < window.innerHeight; y += 40) {
+        var e = document.elementFromPoint(Math.round(window.innerWidth / 2), y);
+        e = e && e.closest(LIGNE);
+        var s = e && area.contains(e) && secOf(e), mots = e && debut(e);
+        if (!s || mots.length < 25 || vues.some(function (v) { return v.n === e; })) continue;
+        vues.push({ n: e, id: s.id, mots: mots, rang: pareilles(s, mots).indexOf(e), haut: e.getBoundingClientRect().top });
+      }
+      if (byId(lu)) sec = { n: byId(lu), id: lu, haut: byId(lu).getBoundingClientRect().top };
+      f();
+      if (vues.length || sec) tenir(function () {
+        if (vu && vu.n.isConnected && vu.n.getClientRects().length) return vu;
+        for (var i = 0; i < vues.length; i += 1) {
+          var v = vues[i], s = document.getElementById(v.id), p = s ? pareilles(s, v.mots) : [];
+          if (p.length) return (vu = { n: p[v.rang] || p[0], haut: v.haut });
+        }
+        return sec && { n: document.getElementById(sec.id), haut: sec.haut };
+      });
+    }
+    // la page se met en place en plusieurs fois (images, mise en page de lecture) : la ligne tient jusqu'à ce que la hauteur
+    // ne bouge plus depuis une seconde, sauf si la personne défile. Un appareil lent met parfois plus d'une seconde par image.
+    var tenu = 0;
+    function tenir(ligne) {
+      var debutH = Date.now(), fin = debutH + 1000, moi = ++tenu, tours = 0, hauteur = 0;
+      (function pas() {
+        if (moi !== tenu) return;
+        var h = document.documentElement.scrollHeight;
+        if (h !== hauteur && Date.now() < debutH + 8000) { hauteur = h; fin = Date.now() + 1000; }
+        if (++tours > 20 && Date.now() > fin) return;
+        var l = ligne(), n = l && l.n;
+        var ecart = n && n.getClientRects().length ? n.getBoundingClientRect().top - l.haut : 0;
+        if (Math.abs(ecart) > 2) window.scrollBy({ top: ecart, behavior: 'instant' });
+        requestAnimationFrame(pas);
+      })();
+    }
+    function tenirPartie(id) { tenir(function () { return { n: document.getElementById(id), haut: 14 }; }); }
+    function revenir() {
+      state.preview = 0;
+      if (READER) { state.head = null; return natif.loadVersion(0, true).then(function () { startReader(); return true; }); }
+      return startEditor();
+    }
+    var GESTES = {
+      etat: function () { dernier = ''; dire(); luY = -1; suivre(); return true; },
+      aller: function (m) {
+        if (!m.id) { window.scrollTo({ top: 0, behavior: m.vite ? 'instant' : 'smooth' }); return true; }
+        var n = document.getElementById(m.id);
+        if (!n || !area.contains(n)) return refus('absent');
+        for (var d = n.parentElement; d && d !== area; d = d.parentElement) if (d.tagName === 'DETAILS') d.open = true;
+        if (n.tagName === 'DETAILS') n.open = true;
+        repere = m.id; repereT = Date.now() + (m.vite ? 200 : 4000); lu = '';
+        window.scrollTo({ top: Math.max(0, n.getBoundingClientRect().top + window.scrollY - 14), behavior: m.vite ? 'instant' : 'smooth' });
+        if (m.vite) tenirPartie(m.id);
+        suivre();
+        return true;
+      },
+      edition: function (m) {
+        if (!doc.on) return refus(D.reading);
+        surPlace(function () { setReading(!m.on); });
+        return m.on ? true : Promise.resolve(doc.saving || true);
+      },
+      enregistrer: function () { return save(true); },
+      annuler: function () { undo(); return true; },
+      retablir: function () { redo(); return true; },
+      gras: function () { return bouton('bold'); },
+      italique: function () { return bouton('italic'); },
+      liste: function () { return bouton('list'); },
+      titre: function () { return bouton('heading'); },
+      // avant d'ouvrir un champ dans l'app : la place du curseur, gardée ici
+      retenir: function () {
+        var s = window.getSelection(), n = caretEl(), a = n && n.closest ? n.closest('a[href]') : null;
+        garde = s && s.rangeCount && secOf(n) ? s.getRangeAt(0).cloneRange() : null;
+        return { curseur: !!garde, texte: !!garde && !garde.collapsed, lien: a && secOf(a) ? a.getAttribute('href') : '' };
+      },
+      lien: function (m) {
+        reprendre();
+        var sec = secOf(caretEl()), n = caretEl(), a = n && n.closest ? n.closest('a[href]') : null;
+        if (!sec) return refus(D.where);
+        if (!/^(https?:\/\/|#)/i.test(m.url || '')) return refus('url');
+        if (a && secOf(a)) { change([sec.id], function () { a.setAttribute('href', m.url); }); return true; }
+        if (window.getSelection().isCollapsed) return refus('selection');
+        change([sec.id], function () { document.execCommand('createLink', false, m.url); });
+        return true;
+      },
+      note: function () { reprendre(); var sec = partie(); if (!sec) return refus(D.where); insertNote(sec); return true; },
+      image: function (m) {
+        reprendre();
+        var sec = partie();
+        if (!sec) return refus(D.where);
+        var at = { after: anchorBlock(sec) };
+        if (m.fichiers) return addImages(m.fichiers, sec, at) ? true : refus(D.notImage);
+        if (!/^https:\/\/\S+$/i.test(m.url || '')) return refus(D.notImage);
+        return loadImage(m.url).then(function (img) { selectMedia(mediaOf(insertImage(sec, at, m.url, img.naturalWidth, img.naturalHeight))); return true; },
+          function () { throw new Error(D.notImage); });
+      },
+      video: function (m) {
+        reprendre();
+        var sec = partie(), v = videoOf(m.url);
+        if (!sec) return refus(D.where);
+        if (!v) return refus(D.videoBad);
+        insertVideo(sec, { after: anchorBlock(sec) }, v).scrollIntoView({ block: 'center', behavior: 'smooth' });
+        return true;
+      },
+      pdf: function (m) { if (inPdf(m.id) !== !!m.on) toggleSectionPdf(m.id); return true; },
+      deplacer: function (m) { moveSection(m.id, m.vers); return true; },
+      renommer: function (m) { renameSection(m.id); return true; },
+      ajouter: function (m) { addSection(m.apres || null); return true; },
+      // la confirmation est demandée par l'app
+      supprimer: function (m) {
+        var sec = byId(m.id);
+        if (!sec) return refus('absent');
+        var t = titleOf(sec);
+        change([], function () { sec.parentNode.removeChild(sec); });
+        toast(D.deleted(t), [{ label: D.undoBtn, run: undo }]);
+        return true;
+      },
+      // une version d'avant : lue seulement, tant qu'on ne la restaure pas
+      version: function (m) {
+        return Promise.resolve(doc.on ? save(true) : true).then(function (ok) {
+          if (ok === false) throw new Error(T.error + (erreur || ''));
+          return loadVersion(m.n, false);
+        }).then(function (c) {
+          if (!c) { if (state.role && !READER) startEditor(); throw new Error('version'); }
+          state.preview = m.n;
+          composeReading();
+          dire();
+          return true;
+        });
+      },
+      derniere: revenir,
+      restaurer: function (m) {
+        return api('/restore', 'POST', { base: state.head ? state.head.n : 0, n: m.n }).then(function (j) {
+          if (j.ok) { state.head = j; return Promise.resolve(revenir()).then(function () { toast(T.restored(j.n)); return true; }); }
+          if (j.status === 409 && j.head) return Promise.resolve(revenir()).then(function () { throw new Error(T.conflict(shortWho(j.head.by))); });
+          throw new Error(T.error + (j.detail || j.error || j.status));
+        });
+      },
+      modele: function (m) { if (m.quoi === 'appliquer') openApplyTemplate(); else openSaveTemplate(); return true; },
+      'avis-relire': function () { refreshHumanReview(); return true; },
+      imprimer: function () { printPack(); return true; },
+      'avis-action': function (m) { var f = (avisRuns[m.avis] || [])[m.i]; avisRuns = {}; if (f) f(); return !!f; }
+    };
+    window.addEventListener('message', function (e) {
+      var m = e.data;
+      if (e.source !== window.parent || e.origin !== origine || !m || m.type !== 'proplace:memo:commande') return;
+      var geste = Object.prototype.hasOwnProperty.call(GESTES, m.geste) ? GESTES[m.geste] : null;
+      new Promise(function (ok) { ok(geste ? geste(m.valeur || {}) : refus('inconnu')); }).then(function (r) {
+        poster('reponse', { id: m.id, ok: r !== false, detail: r && typeof r === 'object' ? r : '' });
+      }, function (x) { poster('reponse', { id: m.id, ok: false, detail: String((x && x.message) || x) }); }).then(dire);
+    });
+
+    // Échap et le geste « Ouvrir dans mon cockpit » : on y est déjà, c'est l'app qui répond
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (doc.menu || doc.cropping || doc.sel || document.querySelector('.ppme-dlg-back, .ppme-lightbox, dialog[open], .ppj-shell[open], .ppj-shell.open')) return;
+      poster('echap', {});
+    });
+    document.addEventListener('click', function (e) {
+      var a = e.target.closest && e.target.closest('.ppme-gesture a');
+      if (a) { e.preventDefault(); poster('demande', { quoi: 'geste' }); }
+    }, true);
+    var prevu = 0;
+    window.addEventListener('scroll', function () {
+      if (prevu) return;
+      prevu = setTimeout(function () { prevu = 0; suivre(); }, 60);
+    }, { passive: true });
+    // une partie demandée reste la partie lue jusqu'à l'arrêt du défilement, ou un geste de la personne
+    ['scrollend', 'wheel', 'touchmove', 'keydown'].forEach(function (t) {
+      window.addEventListener(t, function () {
+        if (t !== 'scrollend') tenu++;
+        var id = Date.now() < repereT ? repere : '';
+        if (!repere) return;
+        repere = '';
+        // des images arrivées en route ont décalé la partie : on finit dessus
+        if (t === 'scrollend' && id) tenirPartie(id);
+        suivre();
+      }, { passive: true });
+    });
+    // on quitte la page pour l'app : ce qui est écrit s'enregistre tout de suite
+    window.addEventListener('blur', function () { if (doc.on && !doc.reading && !doc.cropping) save(); });
+    window.addEventListener('pagehide', function () { if (doc.on && !doc.reading) save(true); });
+
+    document.documentElement.classList.add('ppme-coque');
+    var css = el('style', { id: 'ppme-coque-css' });
+    css.textContent = [
+      '.ppme-coque .ppme-dbar,.ppme-coque .ppme-railpop,.ppme-coque .ppme-lang-float{display:none!important}',
+      '.ppme-coque{scrollbar-width:thin;scrollbar-color:#C9DDD0 transparent}',
+      'html.ppme-coque body .content-area{max-width:1400px!important;margin:0 auto!important;padding:26px 34px 72px!important}',
+      '@media (max-width:1000px){html.ppme-coque body .content-area{padding:22px 26px 72px!important}}',
+      '@media (max-width:700px){html.ppme-coque body .content-area{padding:22px 24px 72px!important}}',
+      '@media (max-width:420px){html.ppme-coque body .content-area{padding:14px 16px 72px!important}}',
+      // une frappe retire et remet des blocs : l'ancrage du navigateur faisait alors sauter la page de plusieurs écrans
+      '.ppme-coque-ecrit,.ppme-coque-ecrit body{overflow-anchor:none}',
+      // l’app dessine le cadre blanc autour ; les cartes du mémo gardent le leur
+      'html.ppme-coque body{background:#FFFFFF!important}'
+    ].join('\n');
+    document.head.appendChild(css);
+    doc.reading = true;                    // on lit d'abord : « Modifier » ouvre l'édition
+    dire();
+  }
+  if (COQUE) monterCoque();
   injectEmbedCss();
   injectContentCss();
   if (!editorial) restoreBrand();          // 17/10 — la marque du fonds dès l'affichage (puis confirmée par /head)
