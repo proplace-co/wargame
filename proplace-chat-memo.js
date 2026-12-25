@@ -361,8 +361,8 @@
         : questions
           ? (en ? questions[1] + ' key questions still need answers backed by sources.' : questions[1] + ' questions clés restent sans réponse étayée par des sources.')
           : (en ? 'The memo needs corrections before it can be validated.' : 'Le mémo nécessite des corrections avant de pouvoir être validé.');
-    var label = en ? { resume: 'Resume the memo', full: 'Redo the research', none: 'Review the thesis' }
-      : { resume: 'Reprendre le mémo', full: 'Refaire la recherche', none: 'Revoir la thèse' };
+    var label = en ? { resume: 'Resume the memo', full: 'Start over', none: 'Review the thesis' }
+      : { resume: 'Reprendre le mémo', full: 'Tout refaire', none: 'Revoir la thèse' };
     var explanations = en ? {
       resume: 'Reuse the saved research to rewrite the memo, then run quality control again.',
       full: 'Research the company and its website again before rewriting the memo.',

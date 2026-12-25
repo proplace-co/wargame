@@ -12,7 +12,7 @@
  * commande d'édition, même pour un membre connecté. Chargé par proplace-chat-memo.js.
  * 11/10 — tout autre lecteur de la page (sans compte de l'équipe) a la même barre d'aperçu :
  * ☰ Plan, le PDF mis en forme, le deck, et « Se connecter » ; connecté, l'édition s'ouvre.
- * 13/11 — « 📑 2-pager » en tête des exports (tout le dossier en deux pages A4, l'avis humain par-dessus
+ * 13/11 — « 📑 2-pager » en tête des exports (tout le dossier en quelques pages A4, l'avis humain par-dessus
  * le verdict) ; ?pager=1 ouvre sa fenêtre, ?discuter=1 (bouton et QR code du 2-pager) la fenêtre jaune
  * « Discuter de {société} avec Alexandre ».
  */
@@ -2015,14 +2015,14 @@ versionsHint: 'Toutes les versions : panneau Stan, onglet Historique', leave: 'D
     failed: 'La synthèse a échoué : ', retry: 'Réessayer', done: 'Deck du comité téléchargé.', background: 'Le deck continue de se préparer : il se téléchargera dès qu’il sera prêt.',
     file: function (mode, name, n) { return 'Deck ' + K.modes[mode][0] + ' — ' + name + (n ? ' — v' + n : ''); }
   };
-  /* 13/11 (Antoine) — le 2-pager : tout le dossier en deux pages A4 pour un lecteur pressé, l'avis humain
+  /* 13/11 (Antoine) — le 2-pager : tout le dossier en quelques pages A4 pour un lecteur pressé, l'avis humain
    * par-dessus le verdict. Même fenêtre que le deck (choix du comité, rédaction en fond, re-téléchargement
    * gratuit), sous /pager ; son PDF se remet en page à la demande, avec l'avis humain du moment. Ni « Stan »,
    * ni « Proplace », ni « Alexandre » dans ces libellés : la fenêtre est hors de la zone nettoyée en marque blanche. */
   var PG = en ? {
-    btn: '📑 2-pager', hint: 'The committee 2-pager (VC, LBO or strategic acquirer), the whole file on two A4 pages: verdict, key figures, SWOT, then the human opinion — PDF',
+    btn: '📑 2-pager', hint: 'The committee 2-pager (VC, LBO or strategic acquirer), the whole file on a few A4 pages: verdict, key figures, SWOT, then the human opinion — PDF',
     title: 'Summarise the memo as a 2-pager',
-    intro: 'The whole file on two A4 pages for a reader in a hurry: sourced key figures, the thread of the memo, SWOT, reasoning and verdict, then the human opinion. Nothing is made up: only figures the memo backs with a source are put forward; the financial model’s calculations are not.',
+    intro: 'The whole file on a few A4 pages for a reader in a hurry: sourced key figures, the thread of the memo, SWOT, reasoning and verdict, then the human opinion. Nothing is made up: only figures the memo backs with a source are put forward; the financial model’s calculations are not.',
     modes: { vc: ['VC committee', 'Committee view: funding, growth drivers, exit routes'],
              lbo: ['LBO committee', 'Committee view: profitability, cash conversion, debt capacity'],
              strategic: ['Strategic acquirer committee', 'Committee view: nature of the synergies, integration, price logic'] },
@@ -2030,13 +2030,13 @@ versionsHint: 'Toutes les versions : panneau Stan, onglet Historique', leave: 'D
     cost: function (eur) { return 'Written by Sonnet 5.5 · about €' + eur + ' · 1 to 2 minutes. Once made, a 2-pager downloads again for free.'; },
     go: function (eur) { return 'Generate the 2-pager (~€' + eur + ')'; }, download: '⬇ Download the 2-pager', downloading: 'Preparing the PDF…', cancel: 'Cancel', close: 'Close',
     human: { validated: '✓ The validated human opinion is in the 2-pager.', pending: 'The human opinion is not validated yet: the 2-pager says so and invites the reader to discuss the file.' },
-    steps: { queued: 'Starting…', writing: 'Sonnet 5.5 is writing the 2-pager…', layout: 'Laying out the two pages…' },
+    steps: { queued: 'Starting…', writing: 'Sonnet 5.5 is writing the 2-pager…', layout: 'Laying out the pages…' },
     failed: 'The summary failed: ', retry: 'Retry', done: '2-pager downloaded.', background: 'The 2-pager keeps being prepared: it will download when ready.',
     file: function (mode, name, n) { return PG.modes[mode][0] + ' 2-pager — ' + name + (n ? ' — v' + n : ''); }
   } : {
-    btn: '📑 2-pager', hint: 'Le 2-pager du comité (VC, LBO ou acquéreur stratégique), tout le dossier en deux pages A4\u00a0: verdict, chiffres clés, SWOT, puis l’avis humain — PDF',
+    btn: '📑 2-pager', hint: 'Le 2-pager du comité (VC, LBO ou acquéreur stratégique), tout le dossier en quelques pages A4\u00a0: verdict, chiffres clés, SWOT, puis l’avis humain — PDF',
     title: 'Synthétiser le mémo en 2-pager',
-    intro: 'Tout le dossier en deux pages A4 pour un lecteur pressé\u00a0: chiffres clés sourcés, fil du mémo, SWOT, raisonnement et verdict, puis l’avis humain. Rien n’est inventé\u00a0: seuls les chiffres que le mémo appuie sur une source sont mis en avant, pas les calculs du modèle financier.',
+    intro: 'Tout le dossier en quelques pages A4 pour un lecteur pressé\u00a0: chiffres clés sourcés, fil du mémo, SWOT, raisonnement et verdict, puis l’avis humain. Rien n’est inventé\u00a0: seuls les chiffres que le mémo appuie sur une source sont mis en avant, pas les calculs du modèle financier.',
     modes: { vc: ['Comité VC', 'Lecture du comité\u00a0: financement, moteurs de croissance, voies de sortie'],
              lbo: ['Comité LBO', 'Lecture du comité\u00a0: rentabilité, conversion en cash, capacité d’endettement'],
              strategic: ['Comité acquéreur stratégique', 'Lecture du comité\u00a0: nature des synergies, intégration, logique de prix'] },
@@ -2044,7 +2044,7 @@ versionsHint: 'Toutes les versions : panneau Stan, onglet Historique', leave: 'D
     cost: function (eur) { return 'Rédigé par Sonnet 5.5 · environ ' + eur + '\u00a0€ · 1 à 2 minutes. Une fois fait, le 2-pager se retélécharge gratuitement.'; },
     go: function (eur) { return 'Générer le 2-pager (~' + eur + '\u00a0€)'; }, download: '⬇ Télécharger le 2-pager', downloading: 'Préparation du PDF…', cancel: 'Annuler', close: 'Fermer',
     human: { validated: '✓ L’avis humain validé figure dans le 2-pager.', pending: 'L’avis humain n’est pas encore validé\u00a0: le 2-pager l’indique et invite à en discuter.' },
-    steps: { queued: 'Démarrage…', writing: 'Sonnet 5.5 rédige le 2-pager…', layout: 'Mise en page des deux pages…' },
+    steps: { queued: 'Démarrage…', writing: 'Sonnet 5.5 rédige le 2-pager…', layout: 'Mise en page…' },
     failed: 'La synthèse a échoué\u00a0: ', retry: 'Réessayer', done: '2-pager téléchargé.', background: 'Le 2-pager continue de se préparer\u00a0: il se téléchargera dès qu’il sera prêt.',
     file: function (mode, name, n) { return '2-pager ' + PG.modes[mode][0] + ' — ' + name + (n ? ' — v' + n : ''); }
   };
@@ -6450,7 +6450,7 @@ versionsHint: 'Toutes les versions : panneau Stan, onglet Historique', leave: 'D
     images.forEach(function (_, i) {
       if (!ui.sheets[i]) { var s = synSheet(); ui.pages.appendChild(s); ui.sheets.push(s); }
     });
-    // 25/12 — un 2-pager fait maintenant jusqu'à une dizaine de pages (~240 Ko chacune) : la première tout de suite,
+    // 25/12 — un 2-pager fait maintenant quatre ou cinq pages (~240 Ko chacune) : la première tout de suite,
     // les autres à l'approche de l'écran. 22/12 — une page après l'autre : demandées ensemble, la 2e réveillait une
     // autre machine (5 à 8 s de plus) ; à la suite, elle trouve le 2-pager déjà prêt. Une page lente ne bloque pas la
     // suivante plus de 8 s. Parmi celles qui attendent, la plus proche de l'écran passe d'abord.
