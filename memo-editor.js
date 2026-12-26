@@ -2027,10 +2027,10 @@ versionsHint: 'Toutes les versions : panneau Stan, onglet Historique', leave: 'D
              lbo: ['LBO committee', 'Committee view: profitability, cash conversion, debt capacity'],
              strategic: ['Strategic acquirer committee', 'Committee view: nature of the synergies, integration, price logic'] },
     suggested: 'suggested for this memo', ready: 'ready', loading: 'Loading…',
-    cost: function (eur) { return 'Written by Sonnet 5.5 · about €' + eur + ' · 1 to 2 minutes. Once made, a 2-pager downloads again for free.'; },
+    cost: function (eur) { return 'Written by Sonnet 5.5, then checked against the sources · about €' + eur + ' · 2 to 3 minutes. Once made, a 2-pager downloads again for free.'; },
     go: function (eur) { return 'Generate the 2-pager (~€' + eur + ')'; }, download: '⬇ Download the 2-pager', downloading: 'Preparing the PDF…', cancel: 'Cancel', close: 'Close',
     human: { validated: '✓ The validated human opinion is in the 2-pager.', pending: 'The human opinion is not validated yet: the 2-pager says so and invites the reader to discuss the file.' },
-    steps: { queued: 'Starting…', writing: 'Sonnet 5.5 is writing the 2-pager…', layout: 'Laying out the pages…' },
+    steps: { queued: 'Starting…', writing: 'Sonnet 5.5 is writing the 2-pager…', reading: 'Checking it against the sources…', layout: 'Laying out the pages…' },
     failed: 'The summary failed: ', retry: 'Retry', done: '2-pager downloaded.', background: 'The 2-pager keeps being prepared: it will download when ready.',
     file: function (mode, name, n) { return PG.modes[mode][0] + ' 2-pager — ' + name + (n ? ' — v' + n : ''); }
   } : {
@@ -2041,10 +2041,10 @@ versionsHint: 'Toutes les versions : panneau Stan, onglet Historique', leave: 'D
              lbo: ['Comité LBO', 'Lecture du comité\u00a0: rentabilité, conversion en cash, capacité d’endettement'],
              strategic: ['Comité acquéreur stratégique', 'Lecture du comité\u00a0: nature des synergies, intégration, logique de prix'] },
     suggested: 'conseillé pour ce mémo', ready: 'déjà prêt', loading: 'Chargement…',
-    cost: function (eur) { return 'Rédigé par Sonnet 5.5 · environ ' + eur + '\u00a0€ · 1 à 2 minutes. Une fois fait, le 2-pager se retélécharge gratuitement.'; },
+    cost: function (eur) { return 'Rédigé par Sonnet 5.5, puis relu contre les sources · environ ' + eur + '\u00a0€ · 2 à 3 minutes. Une fois fait, le 2-pager se retélécharge gratuitement.'; },
     go: function (eur) { return 'Générer le 2-pager (~' + eur + '\u00a0€)'; }, download: '⬇ Télécharger le 2-pager', downloading: 'Préparation du PDF…', cancel: 'Annuler', close: 'Fermer',
     human: { validated: '✓ L’avis humain validé figure dans le 2-pager.', pending: 'L’avis humain n’est pas encore validé\u00a0: le 2-pager l’indique et invite à en discuter.' },
-    steps: { queued: 'Démarrage…', writing: 'Sonnet 5.5 rédige le 2-pager…', layout: 'Mise en page…' },
+    steps: { queued: 'Démarrage…', writing: 'Sonnet 5.5 rédige le 2-pager…', reading: 'Relecture contre les sources…', layout: 'Mise en page…' },
     failed: 'La synthèse a échoué\u00a0: ', retry: 'Réessayer', done: '2-pager téléchargé.', background: 'Le 2-pager continue de se préparer\u00a0: il se téléchargera dès qu’il sera prêt.',
     file: function (mode, name, n) { return '2-pager ' + PG.modes[mode][0] + ' — ' + name + (n ? ' — v' + n : ''); }
   };
